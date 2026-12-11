@@ -1,0 +1,33 @@
+# Maven / Java
+target/
+*.class
+*.jar
+*.war
+*.ear
+hs_err_pid*
+
+# Node / Frontend
+node_modules/
+dist/
+dist-ssr/
+.pnpm-store/
+*.local
+npm-debug.log*
+pnpm-debug.log*
+
+# IDE & OS
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Env & Local Data
+.env
+.env.*
+*.log
+data/
+*.mv.db
+*.trace.db

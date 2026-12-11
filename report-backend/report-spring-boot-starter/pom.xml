@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.baoqi.report</groupId>
+        <artifactId>report-backend</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>report-spring-boot-starter</artifactId>
+    <name>Report Engine Spring Boot Starter</name>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.baoqi.report</groupId>
+            <artifactId>report-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.baoqi.report</groupId>
+            <artifactId>report-datasource</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.baoqi.report</groupId>
+            <artifactId>report-export</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.baoqi.report</groupId>
+            <artifactId>report-ai</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-websocket</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-autoconfigure</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-configuration-processor</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

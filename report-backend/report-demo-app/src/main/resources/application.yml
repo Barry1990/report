@@ -1,0 +1,23 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: report-demo-app
+  datasource:
+    url: ${REPORT_DB_URL:jdbc:mysql://127.0.0.1:3306/baoqi_report?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&createDatabaseIfNotExist=true}
+    driver-class-name: ${REPORT_DB_DRIVER:com.mysql.cj.jdbc.Driver}
+    username: ${REPORT_DB_USER:root}
+    password: ${REPORT_DB_PASSWORD:123456}
+
+baoqi:
+  report:
+    enabled: true
+    api-prefix: /api/report
+    table-prefix: rp_
+    auto-init-schema: true
+    ai:
+      enabled: true
+      base-url: https://api.openai.com/v1
+      api-key: ${OPENAI_API_KEY:}
+      model: gpt-4o-mini
