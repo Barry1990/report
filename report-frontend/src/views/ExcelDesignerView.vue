@@ -76,8 +76,10 @@
       <!-- 中央类 Excel 画布 -->
       <div class="canvas-panel">
         <div
+          ref="sheetContainerRef"
           class="sheet-container"
           :style="activeSheet.backgroundImage ? { backgroundImage: `url(${activeSheet.backgroundImage})`, backgroundSize: 'contain', backgroundRepeat: 'no-repeat' } : {}"
+          @scroll="onSheetScroll"
         >
           <table class="excel-table">
             <thead>
@@ -150,6 +152,10 @@
             {{ s.name }}
           </el-tag>
           <el-button size="small" text icon="Plus" @click="addSheet">新增 Sheet</el-button>
+          <el-divider direction="vertical" />
+          <el-button size="small" text @click="activeSheet.rowCount += 20">+20 行</el-button>
+          <el-button size="small" text @click="activeSheet.colCount += 8">+8 列</el-button>
+          <span style="font-size: 11px; color: #94a3b8; margin-left: auto">当前画布: {{ activeSheet.rowCount }} 行 × {{ activeSheet.colCount }} 列（滚动自动无限扩展）</span>
         </div>
       </div>
 
@@ -233,6 +239,9 @@
       <div class="ctx-item" @click="insertRow(0)">向上插入行</div>
       <div class="ctx-item" @click="insertRow(1)">向下插入行</div>
       <div class="ctx-item" @click="deleteRow">删除当前行</div>
+      <div class="ctx-item" @click="insertCol(0)">向左插入列</div>
+      <div class="ctx-item" @click="insertCol(1)">向右插入列</div>
+      <div class="ctx-item" @click="deleteCol">删除当前列</div>
       <div class="ctx-item" @click="clearCell">清空内容</div>
     </div>
 
@@ -418,6 +427,7 @@ const history = ref<string[]>([])
 const historyIdx = ref(-1)
 const clipboardCell = ref<CellConfig | null>(null)
 const ctxMenu = reactive({ show: false, x: 0, y: 0 })
+const sheetContainerRef = ref<HTMLElement | null>(null)
 const fillConfigModel = reactive({ enabled: false, datasourceId: 'LOCAL', tableName: '', primaryKey: 'id' })
 const printConfigModel = reactive({ paperSize: 'A4', orientation: 'PORTRAIT', hideBackgroundOnPrint: true, offsetX: 0, offsetY: 0 })
 const inlineChart = reactive({ type: 'bar', datasetId: '', title: '内嵌统计图' })
@@ -741,6 +751,45 @@ function deleteRow() {
   }
   activeSheet.value.cells = newCells
   ctxMenu.show = false
+}
+
+function insertCol(offset: number) {
+  if (!selected.value) return
+  pushHistory()
+  const targetCol = selected.value.c + offset
+  const newCells: Record<string, CellConfig> = {}
+  for (const cell of Object.values(activeSheet.value.cells)) {
+    const c = cell.col >= targetCol ? cell.col + 1 : cell.col
+    newCells[`${cell.row}:${c}`] = { ...cell, col: c }
+  }
+  activeSheet.value.cells = newCells
+  activeSheet.value.colCount += 1
+  ctxMenu.show = false
+}
+
+function deleteCol() {
+  if (!selected.value) return
+  pushHistory()
+  const targetCol = selected.value.c
+  const newCells: Record<string, CellConfig> = {}
+  for (const cell of Object.values(activeSheet.value.cells)) {
+    if (cell.col === targetCol) continue
+    const c = cell.col > targetCol ? cell.col - 1 : cell.col
+    newCells[`${cell.row}:${c}`] = { ...cell, col: c }
+  }
+  activeSheet.value.cells = newCells
+  ctxMenu.show = false
+}
+
+function onSheetScroll() {
+  const el = sheetContainerRef.value
+  if (!el) return
+  if (el.scrollTop + el.clientHeight >= el.scrollHeight - 40) {
+    activeSheet.value.rowCount += 15
+  }
+  if (el.scrollLeft + el.clientWidth >= el.scrollWidth - 60) {
+    activeSheet.value.colCount += 5
+  }
 }
 
 function clearCell() {

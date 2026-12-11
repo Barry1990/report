@@ -102,45 +102,99 @@ public class AiReportService {
     }
 
     public DashboardConfig generateDashboard(String prompt, String datasetId, List<String> fields) {
+        if (hasRemoteLlm()) {
+            try {
+                String sysPrompt = "你是资深 BI 大屏架构师。请根据用户需求与数据集字段，生成合法的 DashboardConfig JSON。"
+                        + "数据集ID: " + datasetId + "，字段: " + fields
+                        + "。支持 layoutMode: GRID/CANVAS，图表 type 可选 bar,horizontalBar,stackedBar,line,smoothLine,area,dualAxis,pie,donut,rose,radar,funnel,gauge,scatter,bubble,heatmap,treemap,sunburst,sankey,candlestick,graph,pictorialBar,boxplot,parallel,themeRiver,map,kpi,progress,table,clock。"
+                        + "只返回 JSON，不要 markdown 代码块。";
+                String json = callChatCompletion(sysPrompt, prompt);
+                DashboardConfig dc = objectMapper.readValue(stripCodeFence(json), DashboardConfig.class);
+                if (dc.getId() == null) dc.setId("dash-" + UUID.randomUUID().toString().substring(0, 8));
+                return dc;
+            } catch (Exception ignored) {
+            }
+        }
+
         DashboardConfig dc = new DashboardConfig();
         dc.setId("dash-" + UUID.randomUUID().toString().substring(0, 8));
         dc.setName(prompt != null && !prompt.isBlank() ? prompt : "AI 智能经营驾驶舱");
-        dc.setLayoutMode(prompt != null && prompt.contains("栅格") ? "GRID" : "CANVAS");
-        dc.setBackgroundColor("#0b1120");
+        dc.setLayoutMode(prompt != null && (prompt.contains("自由") || prompt.contains("画布")) ? "CANVAS" : "GRID");
+        dc.setBackgroundColor("#0f172a");
 
         String dim = (fields != null && !fields.isEmpty()) ? fields.get(0) : "region";
         String metric = (fields != null && fields.size() > 1) ? fields.get(fields.size() - 1) : "amount";
 
-        DashboardConfig.DashboardComponent kpi = new DashboardConfig.DashboardComponent();
-        kpi.setId("comp-kpi");
-        kpi.setTitle("核心指标总览");
-        kpi.setType("kpi");
-        kpi.setX(24); kpi.setY(24); kpi.setW(440); kpi.setH(180);
-        kpi.setGridX(0); kpi.setGridY(0); kpi.setGridW(6); kpi.setGridH(4);
-        kpi.setDatasetId(datasetId);
-        kpi.setMetricFields(List.of(metric));
+        Map<String, String[]> keywordMap = new LinkedHashMap<>();
+        keywordMap.put("KPI", new String[]{"kpi", "核心指标卡 (KPI)"});
+        keywordMap.put("指标", new String[]{"kpi", "核心指标卡 (KPI)"});
+        keywordMap.put("柱状", new String[]{"bar", "维度对比柱状图"});
+        keywordMap.put("条形", new String[]{"horizontalBar", "排行条形图"});
+        keywordMap.put("堆叠", new String[]{"stackedBar", "堆叠对比柱图"});
+        keywordMap.put("平滑", new String[]{"smoothLine", "平滑趋势折线图"});
+        keywordMap.put("折线", new String[]{"line", "趋势折线图"});
+        keywordMap.put("面积", new String[]{"area", "趋势面积图"});
+        keywordMap.put("双轴", new String[]{"dualAxis", "双轴对比图"});
+        keywordMap.put("环形", new String[]{"donut", "占比环形图"});
+        keywordMap.put("玫瑰", new String[]{"rose", "结构玫瑰图"});
+        keywordMap.put("饼图", new String[]{"pie", "结构占比饼图"});
+        keywordMap.put("雷达", new String[]{"radar", "多维能力雷达图"});
+        keywordMap.put("漏斗", new String[]{"funnel", "转化贡献漏斗图"});
+        keywordMap.put("仪表盘", new String[]{"gauge", "达成率仪表盘"});
+        keywordMap.put("气泡", new String[]{"bubble", "分布气泡图"});
+        keywordMap.put("散点", new String[]{"scatter", "离散散点图"});
+        keywordMap.put("热力", new String[]{"heatmap", "密度热力图"});
+        keywordMap.put("矩形树", new String[]{"treemap", "层级矩形树图"});
+        keywordMap.put("旭日", new String[]{"sunburst", "层级旭日图"});
+        keywordMap.put("桑基", new String[]{"sankey", "流向桑基图"});
+        keywordMap.put("K线", new String[]{"candlestick", "波动 K 线图"});
+        keywordMap.put("关系", new String[]{"graph", "关联关系图"});
+        keywordMap.put("象形", new String[]{"pictorialBar", "象形柱图"});
+        keywordMap.put("箱线", new String[]{"boxplot", "分布箱线图"});
+        keywordMap.put("平行", new String[]{"parallel", "多维平行坐标"});
+        keywordMap.put("河流", new String[]{"themeRiver", "主题河流图"});
+        keywordMap.put("地图", new String[]{"map", "区域分布图"});
+        keywordMap.put("进度", new String[]{"progress", "执行进度条"});
+        keywordMap.put("表格", new String[]{"table", "明细数据表格"});
+        keywordMap.put("时钟", new String[]{"clock", "实时数字时钟"});
 
-        DashboardConfig.DashboardComponent bar = new DashboardConfig.DashboardComponent();
-        bar.setId("comp-bar");
-        bar.setTitle("各维度对比柱状图");
-        bar.setType("bar");
-        bar.setX(488); bar.setY(24); bar.setW(680); bar.setH(340);
-        bar.setGridX(6); bar.setGridY(0); bar.setGridW(10); kpi.setGridH(6);
-        bar.setDatasetId(datasetId);
-        bar.setDimensionFields(List.of(dim));
-        bar.setMetricFields(List.of(metric));
+        String p = prompt != null ? prompt : "";
+        List<String[]> matched = new ArrayList<>();
+        List<String> seenTypes = new ArrayList<>();
+        for (var entry : keywordMap.entrySet()) {
+            if (p.toUpperCase().contains(entry.getKey().toUpperCase()) && !seenTypes.contains(entry.getValue()[0])) {
+                matched.add(entry.getValue());
+                seenTypes.add(entry.getValue()[0]);
+            }
+        }
+        if (matched.isEmpty()) {
+            matched.add(new String[]{"kpi", "核心指标总览"});
+            matched.add(new String[]{"bar", "各维度对比柱状图"});
+            matched.add(new String[]{"pie", "结构占比饼图"});
+            matched.add(new String[]{"line", "趋势变化折线图"});
+        }
 
-        DashboardConfig.DashboardComponent pie = new DashboardConfig.DashboardComponent();
-        pie.setId("comp-pie");
-        pie.setTitle("结构占比饼图");
-        pie.setType("pie");
-        pie.setX(1192); pie.setY(24); pie.setW(680); pie.setH(340);
-        pie.setGridX(16); pie.setGridY(0); pie.setGridW(8); pie.setGridH(6);
-        pie.setDatasetId(datasetId);
-        pie.setDimensionFields(List.of(dim));
-        pie.setMetricFields(List.of(metric));
-
-        dc.setComponents(List.of(kpi, bar, pie));
+        List<DashboardConfig.DashboardComponent> comps = new ArrayList<>();
+        for (int i = 0; i < matched.size(); i++) {
+            String[] spec = matched.get(i);
+            DashboardConfig.DashboardComponent comp = new DashboardConfig.DashboardComponent();
+            comp.setId("ai-comp-" + (i + 1));
+            comp.setType(spec[0]);
+            comp.setTitle(spec[1]);
+            comp.setX(24 + (i % 3) * 440);
+            comp.setY(24 + (i / 3) * 320);
+            comp.setW(420);
+            comp.setH(300);
+            comp.setGridX((i % 3) * 8);
+            comp.setGridY((i / 3) * 6);
+            comp.setGridW(matched.size() == 1 ? 24 : (matched.size() == 2 ? 12 : 8));
+            comp.setGridH(6);
+            comp.setDatasetId(datasetId);
+            comp.setDimensionFields(List.of(dim));
+            comp.setMetricFields(List.of(metric));
+            comps.add(comp);
+        }
+        dc.setComponents(comps);
         return dc;
     }
 
