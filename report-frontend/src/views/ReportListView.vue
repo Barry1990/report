@@ -131,12 +131,27 @@ onMounted(load)
 </script>
 
 <style scoped>
-.page-wrap { padding: 20px; }
-.page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-.page-header h2 { margin: 0; font-size: 20px; color: #1e293b; }
-.subtitle { margin: 4px 0 0; color: #64748b; font-size: 13px; }
-.card-head { display: flex; justify-content: space-between; align-items: center; }
-.card-head .title { font-weight: 600; color: #1e293b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card-body { font-size: 13px; color: #475569; line-height: 1.8; }
+.page-wrap { padding: 24px 28px; }
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  padding: 20px 24px;
+  background: linear-gradient(135deg, #ffffff 0%, #eff6ff 100%);
+  border: 1px solid #dbeafe;
+  border-radius: 14px;
+  box-shadow: var(--bq-shadow);
+}
+.page-header h2 { margin: 0; font-size: 22px; font-weight: 700; color: #0f172a; }
+.subtitle { margin: 6px 0 0; color: #64748b; font-size: 13px; }
+.rpt-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--bq-shadow-hover) !important;
+  border-color: #93c5fd !important;
+}
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.card-head .title { font-weight: 600; font-size: 15px; color: #0f172a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-body { font-size: 13px; color: #475569; line-height: 2; }
 .card-actions { display: flex; justify-content: space-between; align-items: center; }
 </style>

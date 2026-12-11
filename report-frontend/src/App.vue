@@ -2,15 +2,20 @@
   <el-container class="app-shell">
     <el-aside v-if="!isEmbed" width="220px" class="app-aside no-print">
       <div class="brand">
-        <el-icon :size="22" color="#60A5FA"><DataAnalysis /></el-icon>
-        <span>宝奇自研AI报表</span>
+        <div class="brand-logo">
+          <el-icon :size="20" color="#ffffff"><DataAnalysis /></el-icon>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title">宝奇自研AI报表</div>
+          <div class="brand-sub">BI &amp; Report Studio</div>
+        </div>
       </div>
       <el-menu
         :default-active="activeMenu"
         router
-        background-color="#0f172a"
-        text-color="#cbd5e1"
-        active-text-color="#38bdf8"
+        background-color="transparent"
+        text-color="#94a3b8"
+        active-text-color="#ffffff"
         class="aside-menu"
       >
         <el-menu-item index="/reports">
@@ -65,29 +70,66 @@ const activeMenu = computed(() => {
   overflow: hidden;
 }
 .app-aside {
-  background-color: #0f172a;
+  background: linear-gradient(180deg, #0b1120 0%, #0f172a 60%, #111c33 100%);
   display: flex;
   flex-direction: column;
-  border-right: 1px solid #1e293b;
+  border-right: 1px solid rgba(148, 163, 184, 0.12);
 }
 .brand {
-  height: 56px;
+  height: 68px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   padding: 0 18px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+}
+.brand-logo {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #2563eb, #06b6d4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
+}
+.brand-title {
   color: #f8fafc;
   font-weight: 700;
-  font-size: 16px;
-  border-bottom: 1px solid #1e293b;
+  font-size: 15px;
+  letter-spacing: 0.3px;
+}
+.brand-sub {
+  color: #64748b;
+  font-size: 11px;
+  margin-top: 2px;
 }
 .aside-menu {
   flex: 1;
   border-right: none;
+  padding: 10px 8px;
+}
+.aside-menu :deep(.el-menu-item) {
+  border-radius: 10px;
+  margin-bottom: 4px;
+  height: 44px;
+  transition: all 0.2s ease;
+}
+.aside-menu :deep(.el-menu-item:hover) {
+  background-color: rgba(255, 255, 255, 0.06) !important;
+  color: #f8fafc !important;
+}
+.aside-menu :deep(.el-menu-item.is-active) {
+  background: linear-gradient(90deg, rgba(37, 99, 235, 0.9), rgba(14, 165, 233, 0.85)) !important;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+  font-weight: 600;
 }
 .aside-footer {
-  padding: 14px 18px;
-  border-top: 1px solid #1e293b;
+  margin: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(30, 41, 59, 0.6);
+  border: 1px solid rgba(148, 163, 184, 0.12);
   color: #94a3b8;
   font-size: 12px;
 }
@@ -98,6 +140,6 @@ const activeMenu = computed(() => {
   padding: 0;
   height: 100vh;
   overflow: auto;
-  background-color: #f5f7fa;
+  background-color: var(--bq-bg);
 }
 </style>

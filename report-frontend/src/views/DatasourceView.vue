@@ -266,6 +266,7 @@ onMounted(loadAll)
 </script>
 
 <style scoped>
-.ds-page { padding: 20px; background: #fff; min-height: 100vh; }
-.tab-bar { margin-bottom: 14px; }
+.ds-page { padding: 24px 28px; min-height: 100vh; background: var(--bq-bg); }
+.ds-page :deep(.el-tabs) { background: #fff; padding: 18px 22px; border-radius: 14px; border: 1px solid var(--bq-border); box-shadow: var(--bq-shadow); }
+.tab-bar { margin-bottom: 16px; }
 </style>

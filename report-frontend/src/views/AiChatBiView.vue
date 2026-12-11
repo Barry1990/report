@@ -203,10 +203,15 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.ai-page { padding: 20px; }
+.ai-page { padding: 24px 28px; min-height: 100vh; background: var(--bq-bg); }
+.ask-card {
+  background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 100%);
+  border: 1px solid #bae6fd !important;
+}
 .ask-row { display: flex; gap: 10px; }
-.quick-chips { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
-.chip { cursor: pointer; }
-.sql-box { background: #0f172a; color: #38bdf8; padding: 12px; border-radius: 6px; font-size: 13px; overflow-x: auto; margin: 0; }
-.explain { margin: 8px 0 0; color: #64748b; font-size: 13px; }
+.quick-chips { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { cursor: pointer; transition: transform 0.15s ease; }
+.chip:hover { transform: translateY(-2px); }
+.sql-box { background: #0b1120; color: #38bdf8; padding: 14px 16px; border-radius: 10px; font-size: 13px; font-family: 'JetBrains Mono', Consolas, monospace; overflow-x: auto; margin: 0; border: 1px solid #1e293b; }
+.explain { margin: 10px 0 0; color: #475569; font-size: 13px; }
 </style>

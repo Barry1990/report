@@ -325,7 +325,14 @@ onBeforeUnmount(() => {
 .echarts-canvas { width: 100%; height: 100%; min-height: 180px; }
 .kpi-box { display: flex; flex-direction: column; justify-content: center; height: 100%; padding: 12px; }
 .kpi-title { font-size: 13px; color: #94a3b8; margin-bottom: 8px; }
-.kpi-val { font-size: 32px; font-weight: 700; color: #38bdf8; }
+.kpi-val {
+  font-size: 34px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(90deg, #38bdf8, #818cf8);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
 .dash-table-wrap { width: 100%; height: 100%; overflow: auto; }
 .dash-mini-table { width: 100%; border-collapse: collapse; font-size: 12px; color: #cbd5e1; }
 .dash-mini-table th, .dash-mini-table td { border-bottom: 1px solid #334155; padding: 6px 8px; text-align: left; }

@@ -878,17 +878,17 @@ onMounted(async () => {
 
 <style scoped>
 .designer-root { display: flex; flex-direction: column; height: 100vh; background: #fff; }
-.toolbar { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; border-bottom: 1px solid #e2e8f0; background: #f8fafc; gap: 8px; }
+.toolbar { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; border-bottom: 1px solid #e2e8f0; background: #ffffff; gap: 8px; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04); z-index: 5; }
 .tb-left { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.formula-bar { display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-bottom: 1px solid #e2e8f0; background: #fff; }
-.coord-tag { min-width: 48px; text-align: center; font-weight: 600; }
-.fx-label { font-style: italic; font-weight: 700; color: #64748b; }
+.formula-bar { display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-bottom: 1px solid #e2e8f0; background: #f8fafc; }
+.coord-tag { min-width: 52px; text-align: center; font-weight: 700; font-family: monospace; }
+.fx-label { font-style: italic; font-weight: 700; color: #2563eb; }
 .workspace { flex: 1; display: flex; overflow: hidden; }
-.left-panel { width: 230px; border-right: 1px solid #e2e8f0; overflow-y: auto; padding: 10px; background: #f8fafc; }
-.right-panel { width: 250px; border-left: 1px solid #e2e8f0; overflow-y: auto; padding: 12px; background: #f8fafc; }
-.panel-title { font-size: 13px; font-weight: 600; color: #334155; margin-bottom: 10px; }
-.field-chip { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; margin-bottom: 6px; background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; cursor: grab; font-size: 12px; }
-.field-chip:hover { border-color: #3b82f6; color: #1d4ed8; }
+.left-panel { width: 240px; border-right: 1px solid #e2e8f0; overflow-y: auto; padding: 12px; background: #f8fafc; }
+.right-panel { width: 260px; border-left: 1px solid #e2e8f0; overflow-y: auto; padding: 14px; background: #ffffff; }
+.panel-title { font-size: 13px; font-weight: 700; color: #0f172a; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid #e2e8f0; }
+.field-chip { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 7px 10px; margin-bottom: 6px; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; cursor: grab; font-size: 12px; transition: all 0.15s ease; }
+.field-chip:hover { border-color: #2563eb; color: #1d4ed8; box-shadow: 0 2px 6px rgba(37, 99, 235, 0.12); transform: translateX(2px); }
 .canvas-panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
 .sheet-container { flex: 1; overflow: auto; position: relative; }
 .excel-table { border-collapse: collapse; table-layout: fixed; }
