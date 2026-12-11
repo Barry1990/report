@@ -30,7 +30,8 @@
         <el-button size="small" @click="freezeHere">冻结</el-button>
         <el-button size="small" @click="showQueryDialog = true">查询条件</el-button>
         <el-button size="small" @click="showFillDialog = true">填报配置</el-button>
-        <el-button size="small" @click="showPrintDialog = true">套打/底图</el-button>
+        <el-button size="small" @click="showChartDialog = true">插入图表</el-button>
+        <el-button size="small" @click="showPrintDialog = true">套打/偏移</el-button>
       </div>
       <div class="tb-right">
         <el-button size="small" type="warning" icon="MagicStick" @click="showAiDrawer = true">AI 对话修改</el-button>
@@ -82,14 +83,27 @@
             <thead>
               <tr>
                 <th class="corner-th"></th>
-                <th v-for="c in activeSheet.colCount" :key="c" class="col-th">
+                <th
+                  v-for="c in activeSheet.colCount"
+                  :key="c"
+                  class="col-th"
+                  :style="{ width: `${activeSheet.colWidths[c - 1] || 110}px` }"
+                >
                   {{ colLabel(c - 1) }}
+                  <span class="col-resizer" @mousedown.stop="startColResize(c - 1, $event)"></span>
                 </th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="r in activeSheet.rowCount" :key="r">
-                <td class="row-th">{{ r }}</td>
+              <tr
+                v-for="r in activeSheet.rowCount"
+                :key="r"
+                :style="{ height: `${activeSheet.rowHeights[r - 1] || 28}px` }"
+              >
+                <td class="row-th">
+                  {{ r }}
+                  <span class="row-resizer" @mousedown.stop="startRowResize(r - 1, $event)"></span>
+                </td>
                 <template v-for="c in activeSheet.colCount" :key="c">
                   <td
                     v-if="!isMergedHidden(r - 1, c - 1)"
@@ -160,6 +174,9 @@
           </el-form-item>
           <el-form-item label="分组字段">
             <el-switch v-model="bindingGroupBy" @change="updateBindingField('groupBy', $event)" />
+          </el-form-item>
+          <el-form-item label="主子关联列">
+            <el-input v-model="bindingParentCell" placeholder="主表关联字段名" @change="updateBindingField('parentCell', $event)" />
           </el-form-item>
           <el-form-item label="条码/二维码">
             <el-select v-model="barcodeType" clearable placeholder="无" @change="setBarcode">
@@ -269,18 +286,58 @@
       </template>
     </el-dialog>
 
-    <!-- 套打背景图配置 -->
-    <el-dialog v-model="showPrintDialog" title="套打与页面设置" width="460px">
-      <el-form label-width="100px" size="small">
+    <!-- 套打背景图与毫米级偏移配置 -->
+    <el-dialog v-model="showPrintDialog" title="套打与精准打印设置" width="480px">
+      <el-form label-width="120px" size="small">
         <el-form-item label="套打底图 URL">
           <el-input v-model="activeSheet.backgroundImage" placeholder="输入发票/证照扫描底图 URL" />
+        </el-form-item>
+        <el-form-item label="打印时隐藏底图">
+          <el-switch v-model="printConfigModel.hideBackgroundOnPrint" />
+        </el-form-item>
+        <el-form-item label="纸张规格">
+          <el-select v-model="printConfigModel.paperSize">
+            <el-option label="A4" value="A4" />
+            <el-option label="A3" value="A3" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="水平偏移 (mm)">
+          <el-input-number v-model="printConfigModel.offsetX" :step="0.5" :precision="1" />
+        </el-form-item>
+        <el-form-item label="垂直偏移 (mm)">
+          <el-input-number v-model="printConfigModel.offsetY" :step="0.5" :precision="1" />
         </el-form-item>
         <el-form-item label="水印文字">
           <el-input v-model="activeSheet.watermark" placeholder="例如：内部机密" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button type="primary" @click="showPrintDialog = false">确定</el-button>
+        <el-button type="primary" @click="savePrintConfig">确定</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 报表内嵌 ECharts 图表配置 -->
+    <el-dialog v-model="showChartDialog" title="在当前单元格插入内嵌图表" width="460px">
+      <el-form label-width="90px" size="small">
+        <el-form-item label="图表类型">
+          <el-select v-model="inlineChart.type">
+            <el-option label="柱状图" value="bar" />
+            <el-option label="折线图" value="line" />
+            <el-option label="饼图" value="pie" />
+            <el-option label="雷达图" value="radar" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="数据集">
+          <el-select v-model="inlineChart.datasetId">
+            <el-option v-for="ds in datasets" :key="ds.id" :label="ds.name" :value="ds.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="标题">
+          <el-input v-model="inlineChart.title" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button type="primary" @click="insertInlineChart">插入到选中单元格</el-button>
       </template>
     </el-dialog>
 
@@ -340,6 +397,7 @@ const bgColorModel = ref('#FFFFFF')
 const bindingExpand = ref('VERTICAL')
 const bindingAgg = ref('NONE')
 const bindingGroupBy = ref(false)
+const bindingParentCell = ref('')
 const barcodeType = ref('')
 const fillEditable = ref(false)
 const fillControlType = ref('INPUT')
@@ -349,6 +407,7 @@ const drillTargetId = ref('')
 const alertOp = ref('LT')
 const alertThreshold = ref('0')
 const showPrintDialog = ref(false)
+const showChartDialog = ref(false)
 const showQueryDialog = ref(false)
 const showFillDialog = ref(false)
 const showAiDrawer = ref(false)
@@ -360,6 +419,8 @@ const historyIdx = ref(-1)
 const clipboardCell = ref<CellConfig | null>(null)
 const ctxMenu = reactive({ show: false, x: 0, y: 0 })
 const fillConfigModel = reactive({ enabled: false, datasourceId: 'LOCAL', tableName: '', primaryKey: 'id' })
+const printConfigModel = reactive({ paperSize: 'A4', orientation: 'PORTRAIT', hideBackgroundOnPrint: true, offsetX: 0, offsetY: 0 })
+const inlineChart = reactive({ type: 'bar', datasetId: '', title: '内嵌统计图' })
 
 const activeSheet = computed(() => template.sheets[activeSheetIdx.value])
 const currentCell = computed<CellConfig | undefined>(() => {
@@ -406,6 +467,7 @@ function selectCell(r: number, c: number, e: MouseEvent) {
   bindingExpand.value = cell?.datasetBinding?.expandDirection || 'VERTICAL'
   bindingAgg.value = cell?.datasetBinding?.aggregate || 'NONE'
   bindingGroupBy.value = !!cell?.datasetBinding?.groupBy
+  bindingParentCell.value = (cell?.datasetBinding as any)?.parentCell || ''
   barcodeType.value = cell?.barcode?.type || ''
   fillEditable.value = !!cell?.fillField?.editable
   fillControlType.value = cell?.fillField?.controlType || 'INPUT'
@@ -739,6 +801,49 @@ function saveFillConfig() {
   ElMessage.success('填报配置已更新')
 }
 
+function savePrintConfig() {
+  template.printConfig = { ...printConfigModel }
+  showPrintDialog.value = false
+  ElMessage.success('套打设置已更新')
+}
+
+function insertInlineChart() {
+  if (!selected.value) return
+  pushHistory()
+  const cell = ensureCell(selected.value.r, selected.value.c)
+  cell.value = `CHART:${JSON.stringify(inlineChart)}`
+  showChartDialog.value = false
+  ElMessage.success('已插入内嵌图表')
+}
+
+function startColResize(colIdx: number, e: MouseEvent) {
+  const startX = e.clientX
+  const origW = activeSheet.value.colWidths[colIdx] || 110
+  const onMove = (me: MouseEvent) => {
+    activeSheet.value.colWidths[colIdx] = Math.max(50, origW + me.clientX - startX)
+  }
+  const onUp = () => {
+    window.removeEventListener('mousemove', onMove)
+    window.removeEventListener('mouseup', onUp)
+  }
+  window.addEventListener('mousemove', onMove)
+  window.addEventListener('mouseup', onUp)
+}
+
+function startRowResize(rowIdx: number, e: MouseEvent) {
+  const startY = e.clientY
+  const origH = activeSheet.value.rowHeights[rowIdx] || 28
+  const onMove = (me: MouseEvent) => {
+    activeSheet.value.rowHeights[rowIdx] = Math.max(20, origH + me.clientY - startY)
+  }
+  const onUp = () => {
+    window.removeEventListener('mousemove', onMove)
+    window.removeEventListener('mouseup', onUp)
+  }
+  window.addEventListener('mousemove', onMove)
+  window.addEventListener('mouseup', onUp)
+}
+
 onMounted(async () => {
   window.addEventListener('click', () => { ctxMenu.show = false })
   datasources.value = await reportApi.listDataSources()
@@ -787,7 +892,9 @@ onMounted(async () => {
 .canvas-panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
 .sheet-container { flex: 1; overflow: auto; position: relative; }
 .excel-table { border-collapse: collapse; table-layout: fixed; }
-.corner-th, .col-th, .row-th { background: #f1f5f9; border: 1px solid #cbd5e1; font-size: 11px; color: #64748b; text-align: center; user-select: none; }
+.corner-th, .col-th, .row-th { background: #f1f5f9; border: 1px solid #cbd5e1; font-size: 11px; color: #64748b; text-align: center; user-select: none; position: relative; }
+.col-resizer { position: absolute; right: 0; top: 0; width: 5px; height: 100%; cursor: col-resize; }
+.row-resizer { position: absolute; left: 0; bottom: 0; width: 100%; height: 4px; cursor: row-resize; }
 .corner-th, .row-th { width: 42px; height: 28px; }
 .col-th { width: 110px; height: 26px; }
 .excel-cell { width: 110px; height: 28px; border: 1px solid #e2e8f0; padding: 0 6px; font-size: 12px; position: relative; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: cell; }

@@ -10,6 +10,12 @@
           <el-radio-button value="CANVAS">自由拖拽大屏</el-radio-button>
         </el-radio-group>
         <el-button size="small" type="primary" @click="save">保存大屏</el-button>
+        <el-select v-model="refreshSeconds" size="small" style="width: 115px" @change="setupAutoRefresh">
+          <el-option label="不自动刷新" :value="0" />
+          <el-option label="10秒刷新" :value="10" />
+          <el-option label="30秒刷新" :value="30" />
+          <el-option label="60秒刷新" :value="60" />
+        </el-select>
         <el-button size="small" @click="toggleFullscreen">全屏投屏</el-button>
       </div>
       <div class="right">
@@ -60,6 +66,9 @@
                   :dimension-field="comp.dimensionFields?.[0]"
                   :metric-field="comp.metricFields?.[0]"
                   :dark="true"
+                  :theme-color="comp.echartsOption?.themeColor"
+                  :show-legend="comp.echartsOption?.showLegend"
+                  :show-label="comp.echartsOption?.showLabel"
                   @drill="onComponentDrill(comp, $event)"
                 />
               </div>
@@ -89,6 +98,9 @@
                 :dimension-field="comp.dimensionFields?.[0]"
                 :metric-field="comp.metricFields?.[0]"
                 :dark="true"
+                :theme-color="comp.echartsOption?.themeColor"
+                :show-legend="comp.echartsOption?.showLegend"
+                :show-label="comp.echartsOption?.showLabel"
                 @drill="onComponentDrill(comp, $event)"
               />
             </div>
@@ -142,6 +154,16 @@
               <el-option label="按维度均值 (AVG)" value="AVG" />
             </el-select>
           </el-form-item>
+          <el-divider>样式与图例</el-divider>
+          <el-form-item label="主题配色">
+            <el-color-picker v-model="compThemeColor" @change="setCompOption('themeColor', $event)" />
+          </el-form-item>
+          <el-form-item label="显示图例">
+            <el-switch v-model="compShowLegend" @change="setCompOption('showLegend', $event)" />
+          </el-form-item>
+          <el-form-item label="显示数值">
+            <el-switch v-model="compShowLabel" @change="setCompOption('showLabel', $event)" />
+          </el-form-item>
           <el-form-item label="栅格宽度" v-if="dashboard.layoutMode === 'GRID'">
             <el-slider v-model="activeComp.gridW" :min="4" :max="24" :step="2" />
           </el-form-item>
@@ -156,7 +178,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import EChartRenderer from '@/components/EChartRenderer.vue'
 import { reportApi, type DashboardComponent, type DashboardConfig } from '@/api/report'
@@ -203,9 +225,18 @@ const activeComp = ref<DashboardComponent | null>(null)
 const activeFilter = ref('')
 const stageRef = ref<HTMLElement | null>(null)
 const compAggregate = ref('NONE')
+const compThemeColor = ref('#38bdf8')
+const compShowLegend = ref(true)
+const compShowLabel = ref(false)
+const refreshSeconds = ref(0)
+let refreshTimer: any = null
+const wsSockets: WebSocket[] = []
 
 watch(activeComp, (c) => {
   compAggregate.value = c?.echartsOption?.aggregate || 'NONE'
+  compThemeColor.value = c?.echartsOption?.themeColor || '#38bdf8'
+  compShowLegend.value = c?.echartsOption?.showLegend ?? true
+  compShowLabel.value = c?.echartsOption?.showLabel ?? false
 })
 
 const dashboard = reactive<DashboardConfig>({
@@ -252,6 +283,25 @@ function setCompField(comp: DashboardComponent, key: 'dimensionFields' | 'metric
 function setCompAggregate(comp: DashboardComponent, val: string) {
   if (!comp.echartsOption) comp.echartsOption = {}
   comp.echartsOption.aggregate = val
+}
+
+function setCompOption(key: string, val: any) {
+  if (!activeComp.value) return
+  if (!activeComp.value.echartsOption) activeComp.value.echartsOption = {}
+  activeComp.value.echartsOption[key] = val
+}
+
+function setupAutoRefresh() {
+  if (refreshTimer) clearInterval(refreshTimer)
+  if (refreshSeconds.value > 0) {
+    refreshTimer = setInterval(async () => {
+      for (const ds of datasets.value) {
+        if (ds.type !== 'WEBSOCKET') {
+          datasetCache[ds.id] = await reportApi.previewDataset(ds.id, {})
+        }
+      }
+    }, refreshSeconds.value * 1000)
+  }
 }
 
 function getCompRows(comp: DashboardComponent) {
@@ -374,12 +424,32 @@ function toggleFullscreen() {
 
 onMounted(async () => {
   datasets.value = await reportApi.listDatasets()
-  for (const ds of datasets.value) await loadDatasetData(ds.id)
+  for (const ds of datasets.value) {
+    if (ds.type === 'WEBSOCKET' && ds.content) {
+      try {
+        const ws = new WebSocket(ds.content)
+        ws.onmessage = (ev) => {
+          try {
+            const data = JSON.parse(ev.data)
+            datasetCache[ds.id] = Array.isArray(data) ? data : [data]
+          } catch {}
+        }
+        wsSockets.push(ws)
+      } catch {}
+    } else {
+      await loadDatasetData(ds.id)
+    }
+  }
   dashboards.value = await reportApi.listDashboards()
   if (dashboards.value.length > 0) {
     selectedId.value = dashboards.value[0].id!
     await loadDashboard(selectedId.value)
   }
+})
+
+onBeforeUnmount(() => {
+  if (refreshTimer) clearInterval(refreshTimer)
+  wsSockets.forEach(s => s.close())
 })
 </script>
 

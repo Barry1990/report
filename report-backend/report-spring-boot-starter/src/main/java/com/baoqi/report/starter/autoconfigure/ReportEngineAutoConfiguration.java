@@ -101,8 +101,9 @@ public class ReportEngineAutoConfiguration {
                                                          ReportEngineService engineService,
                                                          ReportExportService exportService,
                                                          BarcodeService barcodeService,
-                                                         AiReportService aiReportService) {
+                                                         AiReportService aiReportService,
+                                                         ReportEngineProperties properties) {
         return new ReportEngineController(repository, dataSourceManager, datasetExecutor,
-                engineService, exportService, barcodeService, aiReportService);
+                engineService, exportService, barcodeService, aiReportService, properties);
     }
 }

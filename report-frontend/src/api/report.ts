@@ -140,6 +140,8 @@ export const reportApi = {
   getTemplate: (id: string) => http.get<ReportTemplate>(`/templates/${id}`).then(r => r.data),
   saveTemplate: (tpl: ReportTemplate) => http.post<ReportTemplate>('/templates', tpl).then(r => r.data),
   deleteTemplate: (id: string) => http.delete(`/templates/${id}`),
+  listTemplateVersions: (id: string) => http.get(`/templates/${id}/versions`).then(r => r.data),
+  rollbackTemplateVersion: (id: string, versionId: string) => http.post<ReportTemplate>(`/templates/${id}/rollback/${versionId}`).then(r => r.data),
   renderTemplate: (id: string, params = {}) => http.post(`/templates/${id}/render`, params).then(r => r.data),
   renderInline: (template: ReportTemplate, params = {}) => http.post('/templates/render-inline', { template, params }).then(r => r.data),
   submitFill: (id: string, rows: any[]) => http.post(`/templates/${id}/fill`, rows).then(r => r.data),
@@ -167,5 +169,10 @@ export const reportApi = {
   aiGenerateDashboard: (prompt: string, datasetId: string, fields: string[]) =>
     http.post<DashboardConfig>('/ai/generate-dashboard', { prompt, datasetId, fields }).then(r => r.data),
   chatBi: (question: string, datasourceId = 'LOCAL') =>
-    http.post('/ai/chatbi', { question, datasourceId }).then(r => r.data)
+    http.post('/ai/chatbi', { question, datasourceId }).then(r => r.data),
+  getAiConfig: () => http.get('/ai/config').then(r => r.data),
+  updateAiConfig: (cfg: any) => http.post('/ai/config', cfg).then(r => r.data),
+  listAiSessions: () => http.get('/ai/sessions').then(r => r.data),
+  saveAiSession: (session: any) => http.post('/ai/sessions', session).then(r => r.data),
+  deleteAiSession: (id: string) => http.delete(`/ai/sessions/${id}`)
 }

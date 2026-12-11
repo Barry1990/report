@@ -29,8 +29,16 @@
       </el-tab-pane>
 
       <el-tab-pane label="数据集管理 (SQL / API / JSON / WS)" name="datasets">
-        <div class="tab-bar">
+        <div class="tab-bar" style="display: flex; gap: 10px">
           <el-button type="primary" icon="Plus" @click="openNewDataset">新增数据集</el-button>
+          <el-upload
+            action="/api/report/datasets/upload-file"
+            :show-file-list="false"
+            accept=".xlsx,.xls,.csv"
+            :on-success="onUploadSuccess"
+          >
+            <el-button type="success" icon="Upload">上传 Excel / CSV 数据集</el-button>
+          </el-upload>
         </div>
         <el-table :data="datasets" border stripe>
           <el-table-column prop="name" label="数据集名称" />
@@ -191,6 +199,11 @@ async function saveDataset() {
   await reportApi.saveDataset(dsetForm)
   dsetDialog.value = false
   ElMessage.success('数据集已保存')
+  await loadAll()
+}
+
+async function onUploadSuccess() {
+  ElMessage.success('Excel / CSV 数据集已导入')
   await loadAll()
 }
 

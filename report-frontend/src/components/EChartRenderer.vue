@@ -39,6 +39,9 @@ const props = defineProps<{
   dimensionField?: string
   metricField?: string
   dark?: boolean
+  themeColor?: string
+  showLegend?: boolean
+  showLabel?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -234,9 +237,16 @@ function renderChart() {
     })
   }
   instance.setOption(buildOption(), true)
+  if (props.themeColor || props.showLegend !== undefined || props.showLabel !== undefined) {
+    const patch: any = {}
+    if (props.themeColor) patch.color = [props.themeColor, '#10b981', '#f59e0b', '#f43f5e', '#8b5cf6']
+    if (props.showLegend !== undefined) patch.legend = { show: props.showLegend, bottom: 0, textStyle: { color: props.dark ? '#cbd5e1' : '#334155' } }
+    if (props.showLabel !== undefined) patch.series = [{ label: { show: props.showLabel, color: props.dark ? '#e2e8f0' : '#334155' } }]
+    instance.setOption(patch)
+  }
 }
 
-watch(() => [props.type, props.rows, props.dimensionField, props.metricField, props.dark], renderChart, { deep: true })
+watch(() => [props.type, props.rows, props.dimensionField, props.metricField, props.dark, props.themeColor, props.showLegend, props.showLabel], renderChart, { deep: true })
 
 onMounted(() => {
   renderChart()

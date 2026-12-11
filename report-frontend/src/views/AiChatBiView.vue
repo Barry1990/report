@@ -14,6 +14,7 @@
               @keyup.enter="askChatBi"
             />
             <el-button type="primary" size="large" :loading="biLoading" @click="askChatBi">智能问数</el-button>
+            <el-button size="large" @click="showHistory = true">历史记录 ({{ sessions.length }})</el-button>
           </div>
           <div class="quick-chips">
             <el-tag class="chip" @click="question = '按大区统计销售额和销量'; askChatBi()">按大区统计销售额</el-tag>
@@ -73,7 +74,36 @@
           </el-form>
         </el-card>
       </el-tab-pane>
+
+      <el-tab-pane label="AI 模型配置" name="config">
+        <el-card shadow="never" style="max-width: 600px">
+          <el-form label-width="110px">
+            <el-form-item label="启用远程模型"><el-switch v-model="aiCfg.enabled" /></el-form-item>
+            <el-form-item label="Base URL"><el-input v-model="aiCfg.baseUrl" placeholder="https://api.openai.com/v1" /></el-form-item>
+            <el-form-item label="模型名称"><el-input v-model="aiCfg.model" placeholder="gpt-4o-mini / deepseek-chat" /></el-form-item>
+            <el-form-item label="API Key"><el-input v-model="aiCfg.apiKey" type="password" show-password placeholder="留空保持不变，未配置则使用内置离线引擎" /></el-form-item>
+            <el-form-item>
+              <el-button type="primary" @click="saveAiConfig">保存配置</el-button>
+              <el-tag style="margin-left: 12px" :type="aiCfg.hasApiKey ? 'success' : 'info'">
+                {{ aiCfg.hasApiKey ? '已配置远程 Key' : '当前使用离线规则引擎' }}
+              </el-tag>
+            </el-form-item>
+          </el-form>
+        </el-card>
+      </el-tab-pane>
     </el-tabs>
+
+    <!-- AI 历史会话抽屉 -->
+    <el-drawer v-model="showHistory" title="ChatBI 历史问数记录 (持久化)" size="420px">
+      <el-empty v-if="sessions.length === 0" description="暂无历史会话" />
+      <el-card v-for="s in sessions" :key="s.id" shadow="hover" style="margin-bottom: 10px">
+        <div style="display: flex; justify-content: space-between; align-items: center">
+          <strong style="cursor: pointer; color: #2563eb" @click="restoreSession(s)">{{ s.title }}</strong>
+          <el-button size="small" type="danger" link @click="removeSession(s.id)">删除</el-button>
+        </div>
+        <div style="font-size: 12px; color: #94a3b8; margin-top: 4px">{{ s.updated_at }}</div>
+      </el-card>
+    </el-drawer>
   </div>
 </template>
 
@@ -97,15 +127,47 @@ const genTarget = ref<'report' | 'dashboard'>('report')
 const genDatasetId = ref('')
 const genPrompt = ref('2026年各区域销售业绩汇总表')
 const genLoading = ref(false)
+const aiCfg = ref({ enabled: true, baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', apiKey: '', hasApiKey: false })
+const sessions = ref<any[]>([])
+const showHistory = ref(false)
+
+async function saveAiConfig() {
+  const res = await reportApi.updateAiConfig(aiCfg.value)
+  aiCfg.value = { ...aiCfg.value, ...res, apiKey: '' }
+  ElMessage.success('AI 模型配置已生效')
+}
 
 async function askChatBi() {
   if (!question.value.trim()) return
   biLoading.value = true
   try {
     biResult.value = await reportApi.chatBi(question.value, selectedDatasourceId.value)
+    await reportApi.saveAiSession({
+      sessionType: 'CHATBI',
+      title: question.value,
+      messages: [{ question: question.value, datasourceId: selectedDatasourceId.value, result: biResult.value }]
+    })
+    sessions.value = await reportApi.listAiSessions()
   } finally {
     biLoading.value = false
   }
+}
+
+function restoreSession(s: any) {
+  try {
+    const msgs = JSON.parse(s.messages_json || '[]')
+    if (msgs.length > 0) {
+      question.value = msgs[0].question || s.title
+      if (msgs[0].datasourceId) selectedDatasourceId.value = msgs[0].datasourceId
+      if (msgs[0].result) biResult.value = msgs[0].result
+    }
+  } catch {}
+  showHistory.value = false
+}
+
+async function removeSession(id: string) {
+  await reportApi.deleteAiSession(id)
+  sessions.value = await reportApi.listAiSessions()
 }
 
 async function runAiGenerate() {
@@ -134,6 +196,9 @@ onMounted(async () => {
   if (datasources.value.length > 0) selectedDatasourceId.value = datasources.value[0].id
   datasets.value = await reportApi.listDatasets()
   if (datasets.value.length > 0) genDatasetId.value = datasets.value[0].id
+  const cfg = await reportApi.getAiConfig()
+  if (cfg) aiCfg.value = { ...aiCfg.value, ...cfg }
+  sessions.value = await reportApi.listAiSessions()
 })
 </script>
 

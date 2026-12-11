@@ -33,12 +33,15 @@
     <div class="sheet-stage" v-if="currentSheet">
       <div
         class="print-paper"
-        :class="{ 'hide-bg-on-print': true }"
-        :style="currentSheet.backgroundImage ? { backgroundImage: `url(${currentSheet.backgroundImage})`, backgroundSize: 'contain', backgroundRepeat: 'no-repeat' } : {}"
+        :class="{ 'hide-bg-on-print': printCfg.hideBackgroundOnPrint !== false }"
+        :style="{
+          ...(currentSheet.backgroundImage ? { backgroundImage: `url(${currentSheet.backgroundImage})`, backgroundSize: 'contain', backgroundRepeat: 'no-repeat' } : {}),
+          transform: `translate(${printCfg.offsetX || 0}mm, ${printCfg.offsetY || 0}mm)`
+        }"
       >
         <table class="render-table">
           <tbody>
-            <tr v-for="r in usedRows" :key="r">
+            <tr v-for="r in visibleRows" :key="r">
               <template v-for="c in usedCols" :key="c">
                 <td
                   v-if="!isMergedHidden(r - 1, c - 1)"
@@ -48,7 +51,16 @@
                   :class="['render-td', getCell(r - 1, c - 1)?.drillDown?.targetId ? 'drill-cell' : '']"
                   @click="onCellClick(getCell(r - 1, c - 1))"
                 >
-                  <template v-if="getCell(r - 1, c - 1)?.barcode">
+                  <template v-if="String(getCell(r - 1, c - 1)?.displayText || '').startsWith('CHART:')">
+                    <div style="width: 340px; height: 220px">
+                      <EChartRenderer
+                        :type="parseInlineChart(getCell(r - 1, c - 1)?.displayText).type"
+                        :title="parseInlineChart(getCell(r - 1, c - 1)?.displayText).title"
+                        :rows="chartRowsCache[parseInlineChart(getCell(r - 1, c - 1)?.displayText).datasetId] || []"
+                      />
+                    </div>
+                  </template>
+                  <template v-else-if="getCell(r - 1, c - 1)?.barcode">
                     <img
                       :src="`/api/report/barcode?content=${encodeURIComponent(getCell(r - 1, c - 1)?.displayText || 'REPORT')}&type=${getCell(r - 1, c - 1)?.barcode?.type}`"
                       alt="barcode"
@@ -81,6 +93,15 @@
           </tbody>
         </table>
       </div>
+      <div v-if="usedRows > pageSize" class="pager-bar no-print">
+        <el-pagination
+          v-model:current-page="pageNo"
+          v-model:page-size="pageSize"
+          :page-sizes="[20, 50, 100]"
+          layout="total, sizes, prev, pager, next"
+          :total="Math.max(0, usedRows - freezeRowCount)"
+        />
+      </div>
     </div>
   </div>
 </template>
@@ -89,6 +110,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import EChartRenderer from '@/components/EChartRenderer.vue'
 import { reportApi } from '@/api/report'
 
 const route = useRoute()
@@ -99,6 +121,34 @@ const fillEnabled = ref(false)
 const fillValues = reactive<Record<string, any>>({})
 const queryParams = ref<any[]>([])
 const queryValues = reactive<Record<string, any>>({})
+const printCfg = ref<any>({ offsetX: 0, offsetY: 0, hideBackgroundOnPrint: true })
+const pageNo = ref(1)
+const pageSize = ref(50)
+const chartRowsCache = reactive<Record<string, any[]>>({})
+
+function parseInlineChart(raw: string) {
+  try {
+    return JSON.parse(raw.slice(6))
+  } catch {
+    return { type: 'bar', datasetId: '', title: '' }
+  }
+}
+
+const freezeRowCount = computed(() => currentSheet.value?.freezeRow || 0)
+
+const visibleRows = computed(() => {
+  const total = usedRows.value
+  const f = freezeRowCount.value
+  if (total <= pageSize.value + f) {
+    return Array.from({ length: total }, (_, i) => i + 1)
+  }
+  const headers = Array.from({ length: f }, (_, i) => i + 1)
+  const start = f + 1 + (pageNo.value - 1) * pageSize.value
+  const end = Math.min(total, start + pageSize.value - 1)
+  const body = []
+  for (let r = start; r <= end; r++) body.push(r)
+  return [...headers, ...body]
+})
 
 const currentSheet = computed(() => rendered.value?.sheets?.[activeSheetIdx.value])
 
@@ -169,6 +219,17 @@ function onCellClick(cell: any) {
 async function reloadReport() {
   const id = route.params.id as string
   rendered.value = await reportApi.renderTemplate(id, queryValues)
+  for (const s of rendered.value?.sheets || []) {
+    for (const cell of s.cells || []) {
+      const txt = String(cell.displayText || '')
+      if (txt.startsWith('CHART:')) {
+        const cfg = parseInlineChart(txt)
+        if (cfg.datasetId && !chartRowsCache[cfg.datasetId]) {
+          chartRowsCache[cfg.datasetId] = await reportApi.previewDataset(cfg.datasetId, queryValues)
+        }
+      }
+    }
+  }
 }
 
 async function resetQuery() {
@@ -194,6 +255,7 @@ onMounted(async () => {
   const tpl = await reportApi.getTemplate(id)
   fillEnabled.value = !!tpl?.fillConfig?.enabled
   queryParams.value = tpl?.queryParams || []
+  if (tpl?.printConfig) printCfg.value = tpl.printConfig
   await reloadReport()
 })
 </script>
@@ -210,6 +272,7 @@ onMounted(async () => {
 .render-td { border: 1px solid #cbd5e1; padding: 8px 12px; min-width: 90px; }
 .drill-cell { cursor: pointer; text-decoration: underline; color: #2563eb !important; }
 .query-bar { padding: 12px 20px 0; background: #fff; border-bottom: 1px solid #e2e8f0; }
+.pager-bar { margin-top: 14px; display: flex; justify-content: flex-end; }
 @media (max-width: 768px) {
   .preview-bar { flex-direction: column; align-items: flex-start; gap: 10px; }
   .sheet-stage { padding: 10px; }

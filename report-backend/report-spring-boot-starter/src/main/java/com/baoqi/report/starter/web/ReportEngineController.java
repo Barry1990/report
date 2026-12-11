@@ -26,12 +26,23 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.DataFormatter;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.usermodel.WorkbookFactory;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * 报表引擎统一 REST API 控制器，随 Starter 自动装配挂载到宿主 Spring Boot 应用。
@@ -48,6 +59,7 @@ public class ReportEngineController {
     private final ReportExportService exportService;
     private final BarcodeService barcodeService;
     private final AiReportService aiReportService;
+    private final com.baoqi.report.ai.AiClientProperties aiProperties;
 
     public ReportEngineController(JdbcMetadataRepository repository,
                                   DynamicDataSourceManager dataSourceManager,
@@ -55,7 +67,8 @@ public class ReportEngineController {
                                   ReportEngineService engineService,
                                   ReportExportService exportService,
                                   BarcodeService barcodeService,
-                                  AiReportService aiReportService) {
+                                  AiReportService aiReportService,
+                                  com.baoqi.report.starter.config.ReportEngineProperties properties) {
         this.repository = repository;
         this.dataSourceManager = dataSourceManager;
         this.datasetExecutor = datasetExecutor;
@@ -63,6 +76,7 @@ public class ReportEngineController {
         this.exportService = exportService;
         this.barcodeService = barcodeService;
         this.aiReportService = aiReportService;
+        this.aiProperties = properties.getAi();
     }
 
     // --- 方言 & 数据源 ---
@@ -132,6 +146,60 @@ public class ReportEngineController {
         repository.deleteDataset(id);
     }
 
+    @PostMapping("/datasets/upload-file")
+    public DatasetConfig uploadFileDataset(@RequestParam("file") MultipartFile file,
+                                           @RequestParam(required = false) String name) throws Exception {
+        String filename = file.getOriginalFilename() != null ? file.getOriginalFilename() : "upload.csv";
+        List<Map<String, Object>> rows = new ArrayList<>();
+        if (filename.toLowerCase().endsWith(".xlsx") || filename.toLowerCase().endsWith(".xls")) {
+            try (Workbook wb = WorkbookFactory.create(file.getInputStream())) {
+                Sheet sheet = wb.getSheetAt(0);
+                DataFormatter fmt = new DataFormatter();
+                Row headerRow = sheet.getRow(0);
+                if (headerRow != null) {
+                    List<String> headers = new ArrayList<>();
+                    for (int c = 0; c < headerRow.getLastCellNum(); c++) {
+                        Cell cell = headerRow.getCell(c);
+                        headers.add(cell != null ? fmt.formatCellValue(cell).trim() : "col_" + c);
+                    }
+                    for (int r = 1; r <= sheet.getLastRowNum(); r++) {
+                        Row row = sheet.getRow(r);
+                        if (row == null) continue;
+                        Map<String, Object> item = new LinkedHashMap<>();
+                        for (int c = 0; c < headers.size(); c++) {
+                            Cell cell = row.getCell(c);
+                            item.put(headers.get(c), cell != null ? fmt.formatCellValue(cell) : "");
+                        }
+                        rows.add(item);
+                    }
+                }
+            }
+        } else {
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8))) {
+                String headerLine = reader.readLine();
+                if (headerLine != null) {
+                    String[] headers = headerLine.split(",");
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        if (line.isBlank()) continue;
+                        String[] vals = line.split(",", -1);
+                        Map<String, Object> item = new LinkedHashMap<>();
+                        for (int c = 0; c < headers.length; c++) {
+                            item.put(headers[c].trim(), c < vals.length ? vals[c].trim() : "");
+                        }
+                        rows.add(item);
+                    }
+                }
+            }
+        }
+        DatasetConfig ds = new DatasetConfig();
+        ds.setName(name != null && !name.isBlank() ? name : filename);
+        ds.setType("JSON");
+        ds.setContent(new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(rows));
+        ds.setFields(extractFieldsFromRows(rows));
+        return repository.saveDataset(ds);
+    }
+
     @PostMapping("/datasets/{id}/preview")
     public List<Map<String, Object>> previewDataset(@PathVariable String id,
                                                     @RequestBody(required = false) Map<String, Object> params) {
@@ -191,6 +259,16 @@ public class ReportEngineController {
     @DeleteMapping("/templates/{id}")
     public void deleteTemplate(@PathVariable String id) {
         repository.deleteTemplate(id);
+    }
+
+    @GetMapping("/templates/{id}/versions")
+    public List<Map<String, Object>> listTemplateVersions(@PathVariable String id) {
+        return repository.listTemplateVersions(id);
+    }
+
+    @PostMapping("/templates/{id}/rollback/{versionId}")
+    public ReportTemplate rollbackTemplateVersion(@PathVariable String id, @PathVariable String versionId) {
+        return repository.rollbackTemplateVersion(id, versionId);
     }
 
     @PostMapping("/templates/{id}/render")
@@ -320,5 +398,46 @@ public class ReportEngineController {
             schema.append("Table ").append(t).append(": ").append(dataSourceManager.listColumns(ds, t)).append("\n");
         }
         return aiReportService.chatBi(question, ds, schema.toString());
+    }
+
+    @GetMapping("/ai/config")
+    public Map<String, Object> getAiConfig() {
+        return Map.of(
+                "enabled", aiProperties.isEnabled(),
+                "baseUrl", aiProperties.getBaseUrl() != null ? aiProperties.getBaseUrl() : "",
+                "model", aiProperties.getModel() != null ? aiProperties.getModel() : "",
+                "hasApiKey", aiProperties.getApiKey() != null && !aiProperties.getApiKey().isBlank()
+        );
+    }
+
+    @PostMapping("/ai/config")
+    public Map<String, Object> updateAiConfig(@RequestBody Map<String, Object> req) {
+        if (req.containsKey("enabled")) aiProperties.setEnabled(Boolean.parseBoolean(String.valueOf(req.get("enabled"))));
+        if (req.containsKey("baseUrl")) aiProperties.setBaseUrl(String.valueOf(req.get("baseUrl")));
+        if (req.containsKey("model")) aiProperties.setModel(String.valueOf(req.get("model")));
+        if (req.get("apiKey") != null && !String.valueOf(req.get("apiKey")).isBlank()) {
+            aiProperties.setApiKey(String.valueOf(req.get("apiKey")));
+        }
+        return getAiConfig();
+    }
+
+    @GetMapping("/ai/sessions")
+    public List<Map<String, Object>> listAiSessions() {
+        return repository.listAiSessions();
+    }
+
+    @PostMapping("/ai/sessions")
+    public Map<String, Object> saveAiSession(@RequestBody Map<String, Object> req) {
+        return repository.saveAiSession(
+                (String) req.get("id"),
+                String.valueOf(req.getOrDefault("sessionType", "CHATBI")),
+                String.valueOf(req.getOrDefault("title", "未命名会话")),
+                req.getOrDefault("messages", Collections.emptyList())
+        );
+    }
+
+    @DeleteMapping("/ai/sessions/{id}")
+    public void deleteAiSession(@PathVariable String id) {
+        repository.deleteAiSession(id);
     }
 }

@@ -64,7 +64,51 @@ public class ReportRenderEngine {
             ReportTemplate.CellConfig verticalDriver = findDriver(rowCells, "VERTICAL");
             ReportTemplate.CellConfig horizontalDriver = findDriver(rowCells, "HORIZONTAL");
 
-            if (verticalDriver != null) {
+            if (verticalDriver != null && horizontalDriver != null) {
+                // 交叉透视表：行维度 (VERTICAL) x 列维度 (HORIZONTAL) x 聚合指标
+                List<Map<String, Object>> rows = resolveBindingRows(verticalDriver.getDatasetBinding(), datasetData);
+                String rowField = verticalDriver.getDatasetBinding().getFieldName();
+                String colField = horizontalDriver.getDatasetBinding().getFieldName();
+                List<Object> uniqueRowKeys = rows.stream().map(rw -> rw.getOrDefault(rowField, "其他")).distinct().toList();
+                List<Object> uniqueColKeys = rows.stream().map(rw -> rw.getOrDefault(colField, "其他")).distinct().toList();
+
+                int hColStart = horizontalDriver.getCol();
+                int cursor = r + rowOffset;
+                // 表头行输出横向列维度值
+                maxRow = Math.max(maxRow, cursor + 1);
+                for (int ci = 0; ci < uniqueColKeys.size(); ci++) {
+                    int targetCol = hColStart + ci;
+                    maxCol = Math.max(maxCol, targetCol + 1);
+                    RenderedReport.RenderedCell hc = buildRenderedCell(cursor, targetCol, uniqueColKeys.get(ci), horizontalDriver);
+                    grid.put(cellKey(cursor, targetCol), hc);
+                }
+                cursor++;
+
+                for (Object rk : uniqueRowKeys) {
+                    maxRow = Math.max(maxRow, cursor + 1);
+                    RenderedReport.RenderedCell rc = buildRenderedCell(cursor, verticalDriver.getCol(), rk, verticalDriver);
+                    grid.put(cellKey(cursor, verticalDriver.getCol()), rc);
+
+                    for (int ci = 0; ci < uniqueColKeys.size(); ci++) {
+                        Object ck = uniqueColKeys.get(ci);
+                        List<Map<String, Object>> matched = rows.stream()
+                                .filter(rw -> Objects.equals(rw.getOrDefault(rowField, "其他"), rk)
+                                        && Objects.equals(rw.getOrDefault(colField, "其他"), ck))
+                                .toList();
+                        for (ReportTemplate.CellConfig tplCell : rowCells) {
+                            if (tplCell == verticalDriver || tplCell == horizontalDriver) continue;
+                            String agg = tplCell.getDatasetBinding() != null ? tplCell.getDatasetBinding().getAggregate() : "SUM";
+                            String mField = tplCell.getDatasetBinding() != null ? tplCell.getDatasetBinding().getFieldName() : null;
+                            Object val = mField != null ? computeAggregate("NONE".equalsIgnoreCase(agg) ? "SUM" : agg, matched, mField) : "";
+                            int targetCol = hColStart + ci;
+                            maxCol = Math.max(maxCol, targetCol + 1);
+                            grid.put(cellKey(cursor, targetCol), buildRenderedCell(cursor, targetCol, val, tplCell));
+                        }
+                    }
+                    cursor++;
+                }
+                rowOffset += Math.max(0, (cursor - (r + rowOffset)) - 1);
+            } else if (verticalDriver != null) {
                 List<Map<String, Object>> rows = resolveBindingRows(verticalDriver.getDatasetBinding(), datasetData);
                 if (verticalDriver.getDatasetBinding().isGroupBy()) {
                     String groupField = verticalDriver.getDatasetBinding().getFieldName();
@@ -113,7 +157,10 @@ public class ReportRenderEngine {
                         int targetRow = r + rowOffset + idx;
                         maxRow = Math.max(maxRow, targetRow + 1);
                         for (ReportTemplate.CellConfig tplCell : rowCells) {
-                            Object val = evaluateCellValue(tplCell, dataRow, rows, datasetData, queryParams, idx);
+                            List<Map<String, Object>> targetRows = (tplCell.getDatasetBinding() != null && tplCell.getDatasetBinding().getParentCell() != null)
+                                    ? resolveChildRows(tplCell.getDatasetBinding(), dataRow, datasetData)
+                                    : rows;
+                            Object val = evaluateCellValue(tplCell, dataRow, targetRows, datasetData, queryParams, idx);
                             RenderedReport.RenderedCell rc = buildRenderedCell(targetRow, tplCell.getCol(), val, tplCell);
                             grid.put(cellKey(targetRow, tplCell.getCol()), rc);
                         }
@@ -212,6 +259,24 @@ public class ReportRenderEngine {
             return Collections.emptyList();
         }
         return datasetData.getOrDefault(binding.getDatasetId(), Collections.emptyList());
+    }
+
+    private List<Map<String, Object>> resolveChildRows(ReportTemplate.DatasetBinding binding,
+                                                       Map<String, Object> parentRow,
+                                                       Map<String, List<Map<String, Object>>> datasetData) {
+        List<Map<String, Object>> rows = resolveBindingRows(binding, datasetData);
+        String parentCell = binding != null ? binding.getParentCell() : null;
+        if (parentCell == null || parentCell.isBlank() || parentRow == null || parentRow.isEmpty()) {
+            return rows;
+        }
+        // 支持 parentCell 按同名字段进行主子表关联过滤
+        Object parentVal = parentRow.get(parentCell);
+        if (parentVal == null && parentRow.containsKey(binding.getFieldName())) {
+            parentVal = parentRow.get(binding.getFieldName());
+        }
+        if (parentVal == null) return rows;
+        final Object matchVal = parentVal;
+        return rows.stream().filter(rw -> Objects.equals(rw.get(parentCell), matchVal)).toList();
     }
 
     private Map<Object, List<Map<String, Object>>> groupRowsMap(List<Map<String, Object>> rows, String fieldName) {

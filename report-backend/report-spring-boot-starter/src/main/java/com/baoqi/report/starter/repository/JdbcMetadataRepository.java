@@ -40,6 +40,12 @@ public class JdbcMetadataRepository {
         jdbc.execute("CREATE TABLE IF NOT EXISTS " + prefix + "dashboard ("
                 + "id VARCHAR(64) PRIMARY KEY, name VARCHAR(128) NOT NULL, layout_mode VARCHAR(32), "
                 + "config_json TEXT NOT NULL, updated_at TIMESTAMP)");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS " + prefix + "ai_session ("
+                + "id VARCHAR(64) PRIMARY KEY, session_type VARCHAR(32), title VARCHAR(255), "
+                + "messages_json TEXT NOT NULL, updated_at TIMESTAMP)");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS " + prefix + "template_version ("
+                + "id VARCHAR(64) PRIMARY KEY, template_id VARCHAR(64) NOT NULL, version_no INT NOT NULL, "
+                + "remark VARCHAR(255), config_json TEXT NOT NULL, created_at TIMESTAMP)");
     }
 
     // --- Datasource ---
@@ -125,7 +131,56 @@ public class JdbcMetadataRepository {
             jdbc.update("INSERT INTO " + prefix + "template (id, code, name, category, config_json, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
                     tpl.getId(), tpl.getCode(), tpl.getName(), tpl.getCategory(), json, Timestamp.valueOf(tpl.getUpdatedAt()));
         }
+        saveTemplateVersion(tpl.getId(), json, "自动保存快照");
         return tpl;
+    }
+
+    public void saveTemplateVersion(String templateId, String configJson, String remark) {
+        Integer maxVer = jdbc.queryForObject(
+                "SELECT COALESCE(MAX(version_no), 0) FROM " + prefix + "template_version WHERE template_id = ?",
+                Integer.class, templateId);
+        int nextVer = (maxVer != null ? maxVer : 0) + 1;
+        jdbc.update("INSERT INTO " + prefix + "template_version (id, template_id, version_no, remark, config_json, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                "ver-" + shortUuid(), templateId, nextVer, remark, configJson, Timestamp.valueOf(LocalDateTime.now()));
+    }
+
+    public List<java.util.Map<String, Object>> listTemplateVersions(String templateId) {
+        return jdbc.queryForList(
+                "SELECT id, template_id, version_no, remark, created_at FROM " + prefix + "template_version WHERE template_id = ? ORDER BY version_no DESC",
+                templateId);
+    }
+
+    public ReportTemplate rollbackTemplateVersion(String templateId, String versionId) {
+        List<String> list = jdbc.query(
+                "SELECT config_json FROM " + prefix + "template_version WHERE id = ? AND template_id = ?",
+                (rs, i) -> rs.getString("config_json"), versionId, templateId);
+        if (list.isEmpty()) {
+            throw new IllegalArgumentException("版本不存在: " + versionId);
+        }
+        ReportTemplate tpl = readJson(list.get(0), ReportTemplate.class);
+        return saveTemplate(tpl);
+    }
+
+    // --- AI Session ---
+    public List<java.util.Map<String, Object>> listAiSessions() {
+        return jdbc.queryForList("SELECT id, session_type, title, messages_json, updated_at FROM " + prefix + "ai_session ORDER BY updated_at DESC");
+    }
+
+    public java.util.Map<String, Object> saveAiSession(String id, String sessionType, String title, Object messages) {
+        String sid = (id != null && !id.isBlank()) ? id : ("ais-" + shortUuid());
+        String msgJson = writeJson(messages);
+        LocalDateTime now = LocalDateTime.now();
+        int updated = jdbc.update("UPDATE " + prefix + "ai_session SET session_type=?, title=?, messages_json=?, updated_at=? WHERE id=?",
+                sessionType, title, msgJson, Timestamp.valueOf(now), sid);
+        if (updated == 0) {
+            jdbc.update("INSERT INTO " + prefix + "ai_session (id, session_type, title, messages_json, updated_at) VALUES (?, ?, ?, ?, ?)",
+                    sid, sessionType, title, msgJson, Timestamp.valueOf(now));
+        }
+        return java.util.Map.of("id", sid, "sessionType", sessionType, "title", title, "updatedAt", now.toString());
+    }
+
+    public void deleteAiSession(String id) {
+        jdbc.update("DELETE FROM " + prefix + "ai_session WHERE id = ?", id);
     }
 
     public void deleteTemplate(String id) {
