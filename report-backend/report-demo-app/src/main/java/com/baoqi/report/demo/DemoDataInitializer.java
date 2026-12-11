@@ -193,5 +193,43 @@ public class DemoDataInitializer implements CommandLineRunner {
             dc.setComponents(List.of(c1, c2));
             repository.saveDashboard(dc);
         }
+
+        if (repository.getDashboard("dash-gallery-28") == null) {
+            DashboardConfig gallery = new DashboardConfig();
+            gallery.setId("dash-gallery-28");
+            gallery.setName("28+ 图表全量示例模板库 (参考范例)");
+            gallery.setLayoutMode("GRID");
+            gallery.setBackgroundColor("#0f172a");
+
+            String[][] specs = {
+                    {"bar", "01. 柱状图"}, {"horizontalBar", "02. 条形图"}, {"stackedBar", "03. 堆叠柱图"},
+                    {"line", "04. 折线图"}, {"smoothLine", "05. 平滑折线图"}, {"area", "06. 面积图"},
+                    {"dualAxis", "07. 双轴图"}, {"pie", "08. 饼图"}, {"donut", "09. 环形图"},
+                    {"rose", "10. 玫瑰图"}, {"radar", "11. 雷达图"}, {"funnel", "12. 漏斗图"},
+                    {"gauge", "13. 仪表盘"}, {"scatter", "14. 散点图"}, {"bubble", "15. 气泡图"},
+                    {"heatmap", "16. 热力图"}, {"treemap", "17. 矩形树图"}, {"sunburst", "18. 旭日图"},
+                    {"sankey", "19. 桑基图"}, {"candlestick", "20. K线图"}, {"graph", "21. 关系图"},
+                    {"pictorialBar", "22. 象形柱图"}, {"boxplot", "23. 箱线图"}, {"parallel", "24. 平行坐标"},
+                    {"themeRiver", "25. 主题河流图"}, {"map", "26. 区域分布图"}, {"kpi", "27. KPI 指标卡"},
+                    {"progress", "28. 进度条"}, {"table", "29. 数据表格"}, {"clock", "30. 实时时钟"}
+            };
+            java.util.ArrayList<DashboardConfig.DashboardComponent> comps = new java.util.ArrayList<>();
+            for (int i = 0; i < specs.length; i++) {
+                DashboardConfig.DashboardComponent comp = new DashboardConfig.DashboardComponent();
+                comp.setId("g-" + i);
+                comp.setType(specs[i][0]);
+                comp.setTitle(specs[i][1]);
+                comp.setGridX((i % 3) * 8);
+                comp.setGridY((i / 3) * 6);
+                comp.setGridW(8);
+                comp.setGridH(6);
+                comp.setDatasetId("dset-region-summary");
+                comp.setDimensionFields(List.of("region"));
+                comp.setMetricFields(List.of("total_amount"));
+                comps.add(comp);
+            }
+            gallery.setComponents(comps);
+            repository.saveDashboard(gallery);
+        }
     }
 }

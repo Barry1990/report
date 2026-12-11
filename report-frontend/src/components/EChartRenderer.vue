@@ -18,7 +18,7 @@
           <tr><th v-for="col in tableCols" :key="col">{{ col }}</th></tr>
         </thead>
         <tbody>
-          <tr v-for="(r, idx) in (rows || []).slice(0, 8)" :key="idx">
+          <tr v-for="(r, idx) in effectiveRows.slice(0, 8)" :key="idx">
             <td v-for="col in tableCols" :key="col">{{ r[col] }}</td>
           </tr>
         </tbody>
@@ -53,32 +53,43 @@ let instance: echarts.ECharts | null = null
 const nowText = ref(new Date().toLocaleString())
 let clockTimer: any = null
 
-const tableCols = computed(() => (props.rows?.[0] ? Object.keys(props.rows[0]).slice(0, 5) : []))
+const defaultSampleRows: Array<Record<string, any>> = [
+  { 维度: '华东', 数值: 684000 },
+  { 维度: '华南', 数值: 541500 },
+  { 维度: '华北', 数值: 480000 },
+  { 维度: '西南', 数值: 360000 },
+  { 维度: '西北', 数值: 245000 }
+]
+
+const effectiveRows = computed(() => (props.rows && props.rows.length > 0 ? props.rows : defaultSampleRows))
+
+const tableCols = computed(() => (effectiveRows.value[0] ? Object.keys(effectiveRows.value[0]).slice(0, 5) : []))
 
 const dimKey = computed(() => {
   if (props.dimensionField) return props.dimensionField
-  const first = props.rows?.[0]
-  return first ? Object.keys(first)[0] : 'name'
+  const first = effectiveRows.value[0]
+  return first ? Object.keys(first)[0] : '维度'
 })
 
 const metricKey = computed(() => {
   if (props.metricField) return props.metricField
-  const first = props.rows?.[0]
-  if (!first) return 'value'
+  const first = effectiveRows.value[0]
+  if (!first) return '数值'
   const keys = Object.keys(first)
   return keys.length > 1 ? keys[1] : keys[0]
 })
 
 const kpiValue = computed(() => {
-  if (!props.rows?.length) return '0'
-  const sum = props.rows.reduce((acc, r) => acc + (Number(r[metricKey.value]) || 0), 0)
+  if (!effectiveRows.value.length) return '0'
+  const sum = effectiveRows.value.reduce((acc, r) => acc + (Number(r[metricKey.value]) || 0), 0)
   return sum.toLocaleString()
 })
 
 function buildOption(): echarts.EChartsOption {
-  const xData = (props.rows || []).map(r => r[dimKey.value])
-  const yData = (props.rows || []).map(r => Number(r[metricKey.value]) || 0)
-  const pieData = (props.rows || []).map(r => ({ name: String(r[dimKey.value]), value: Number(r[metricKey.value]) || 0 }))
+  const rows = effectiveRows.value
+  const xData = rows.map(r => r[dimKey.value])
+  const yData = rows.map(r => Number(r[metricKey.value]) || 0)
+  const pieData = rows.map(r => ({ name: String(r[dimKey.value]), value: Number(r[metricKey.value]) || 0 }))
   const textColor = props.dark ? '#cbd5e1' : '#334155'
 
   const baseAxis = {
@@ -212,9 +223,58 @@ function buildOption(): echarts.EChartsOption {
           type: 'graph',
           layout: 'circular',
           roam: true,
-          label: { show: true },
-          data: pieData.map(d => ({ name: d.name, symbolSize: 28 })),
-          links: pieData.slice(1).map((d, i) => ({ source: pieData[0].name, target: d.name }))
+          label: { show: true, color: textColor },
+          data: pieData.map(d => ({ name: d.name, symbolSize: 32 })),
+          links: pieData.slice(1).map(d => ({ source: pieData[0].name, target: d.name }))
+        }]
+      }
+    case 'boxplot':
+      return {
+        tooltip: { trigger: 'item' },
+        xAxis: { type: 'category', data: xData, ...baseAxis },
+        yAxis: { type: 'value', ...baseAxis },
+        series: [{
+          type: 'boxplot',
+          data: yData.map(v => [v * 0.6, v * 0.8, v, v * 1.15, v * 1.35])
+        }]
+      }
+    case 'parallel':
+      return {
+        parallelAxis: [
+          { dim: 0, name: '销量' },
+          { dim: 1, name: '销售额' },
+          { dim: 2, name: '利润率' }
+        ],
+        series: [{
+          type: 'parallel',
+          lineStyle: { width: 2, color: '#38bdf8' },
+          data: yData.map((v, i) => [Math.round(v / 5000), v, 15 + (i % 5) * 4])
+        }]
+      }
+    case 'themeRiver':
+      return {
+        tooltip: { trigger: 'axis' },
+        singleAxis: { type: 'time' },
+        series: [{
+          type: 'themeRiver',
+          label: { color: textColor },
+          data: rows.flatMap((r, i) => [
+            [`2026/01/0${(i % 9) + 1}`, Number(r[metricKey.value]) || 100, String(r[dimKey.value])],
+            [`2026/02/0${(i % 9) + 1}`, Math.round((Number(r[metricKey.value]) || 100) * 1.2), String(r[dimKey.value])]
+          ])
+        }]
+      }
+    case 'map':
+      return {
+        tooltip: { trigger: 'item' },
+        xAxis: { type: 'category', data: xData, ...baseAxis },
+        yAxis: { type: 'value', ...baseAxis },
+        series: [{
+          name: '区域分布',
+          type: 'effectScatter',
+          symbolSize: (val: any) => Math.max(14, Math.min(42, (Number(val) || 1) / 20000)),
+          data: yData,
+          itemStyle: { color: '#22d3ee' }
         }]
       }
     default:

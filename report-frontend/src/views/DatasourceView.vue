@@ -18,10 +18,11 @@
               <el-tag type="success">{{ row.status || 'ACTIVE' }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="240">
+          <el-table-column label="操作" width="280">
             <template #default="{ row }">
               <el-button size="small" link type="success" @click="openTableBrowser(row)">库表浏览</el-button>
               <el-button size="small" link type="primary" @click="testExisting(row)">测试连接</el-button>
+              <el-button size="small" link type="warning" @click="openEditDs(row)">编辑</el-button>
               <el-button size="small" link type="danger" @click="removeDs(row.id)">删除</el-button>
             </template>
           </el-table-column>
@@ -45,9 +46,10 @@
           <el-table-column prop="type" label="类型" width="120" />
           <el-table-column prop="datasourceId" label="所属数据源" width="160" />
           <el-table-column prop="content" label="查询语句 / 接口地址" show-overflow-tooltip />
-          <el-table-column label="操作" width="180">
+          <el-table-column label="操作" width="220">
             <template #default="{ row }">
               <el-button size="small" link type="primary" @click="previewData(row.id)">预览数据</el-button>
+              <el-button size="small" link type="warning" @click="openEditDataset(row)">编辑</el-button>
               <el-button size="small" link type="danger" @click="removeDataset(row.id)">删除</el-button>
             </template>
           </el-table-column>
@@ -163,6 +165,11 @@ function openNewDs() {
   dsDialog.value = true
 }
 
+function openEditDs(row: any) {
+  Object.assign(dsForm, { ...row })
+  dsDialog.value = true
+}
+
 function onDialectChange(type: string) {
   const d = dialects.value.find(x => x.type === type)
   if (d) dsForm.port = d.defaultPort
@@ -191,7 +198,12 @@ async function removeDs(id: string) {
 }
 
 function openNewDataset() {
-  Object.assign(dsetForm, { id: undefined, name: '', type: 'SQL', datasourceId: datasources.value[0]?.id || 'LOCAL', content: '' })
+  Object.assign(dsetForm, { id: undefined, name: '', type: 'SQL', datasourceId: datasources.value[0]?.id || 'LOCAL', content: '', fields: [] })
+  dsetDialog.value = true
+}
+
+function openEditDataset(row: any) {
+  Object.assign(dsetForm, { id: row.id, name: row.name, type: row.type, datasourceId: row.datasourceId, content: row.content, fields: [] })
   dsetDialog.value = true
 }
 

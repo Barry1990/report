@@ -18,7 +18,8 @@
         </el-select>
         <el-button size="small" @click="toggleFullscreen">全屏投屏</el-button>
       </div>
-      <div class="right">
+      <div class="right" style="display: flex; gap: 8px">
+        <el-button size="small" type="warning" @click="load28Examples">生成 28 图表示例</el-button>
         <el-dropdown @command="addComponent">
           <el-button size="small" type="success">
             添加图表 (28+ 组件)<el-icon class="el-icon--right"><ArrowDown /></el-icon>
@@ -366,6 +367,30 @@ function addComponent(ct: { type: string; label: string }) {
 function removeComp(id: string) {
   dashboard.components = dashboard.components.filter(c => c.id !== id)
   if (activeComp.value?.id === id) activeComp.value = null
+}
+
+function load28Examples() {
+  const dsId = datasets.value[0]?.id || ''
+  dashboard.layoutMode = 'GRID'
+  dashboard.name = '28+ 图表全量示例模板库'
+  dashboard.components = chartCatalog.map((ct, i) => ({
+    id: `ex-${ct.type}-${i}`,
+    title: `${String(i + 1).padStart(2, '0')}. ${ct.label}`,
+    type: ct.type,
+    x: 40 + (i % 3) * 420,
+    y: 40 + Math.floor(i / 3) * 300,
+    w: 400,
+    h: 280,
+    gridX: (i % 3) * 8,
+    gridY: Math.floor(i / 3) * 6,
+    gridW: 8,
+    gridH: 6,
+    datasetId: dsId,
+    dimensionFields: [],
+    metricFields: [],
+    echartsOption: { showLegend: true }
+  }))
+  ElMessage.success('已生成全部 31 种图表/组件示例，可点击任意卡片查看配置')
 }
 
 function startDrag(comp: DashboardComponent, e: MouseEvent) {
